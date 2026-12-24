@@ -159,6 +159,12 @@ export const ACTION_TEXT = {
     de: 'Wähle ein HortusFox-Standortgerät.',
     es: 'Elija un dispositivo de ubicación de HortusFox.',
   },
+  notALocation: {
+    en: 'The HortusFox workspace device is not a location: choose a location device.',
+    fr: "L'appareil de l'espace HortusFox n'est pas un lieu : choisissez un appareil de lieu.",
+    de: 'Das Gerät des HortusFox-Arbeitsbereichs ist kein Standort: Wähle ein Standortgerät.',
+    es: 'El dispositivo del espacio de HortusFox no es una ubicación: elija un dispositivo de ubicación.',
+  },
   locationNotFound: {
     en: 'This location is no longer active in HortusFox.',
     fr: "Ce lieu n'est plus actif dans HortusFox.",

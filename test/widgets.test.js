@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateWidgetContent } from '@gladysassistant/integration-sdk';
-import { BASE_CONFIG, createWorld, locationId } from './helpers/world.js';
+import { BASE_CONFIG, createWorld, locationId, workspaceId } from './helpers/world.js';
 
 const KEY = 'garden_today';
 
@@ -75,6 +75,12 @@ test('one location: its plants only, without the tasks', async (t) => {
   assert.equal(ofType(data, 'button').length, 1);
   const gone = await content(w, { device: locationId(w.gladys, 3).device });
   assert.match(gone.components[0].text, /no longer active/);
+});
+
+test('the workspace device chosen: the whole workspace', async (t) => {
+  const w = await world(t);
+  const data = await content(w, { device: workspaceId(w.gladys).device });
+  assert.equal(ofType(data, 'status')[0].items.length, 5);
 });
 
 test('the tasks and the buttons can be hidden', async (t) => {

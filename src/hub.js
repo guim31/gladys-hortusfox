@@ -66,7 +66,7 @@ export const HUB_TIMINGS = {
 const MAX_REMEMBERED = 2000;
 // The reading after a command is awaited at most this long: the scene action
 // and the widget button answer within their 20 s.
-const REFRESH_WAIT_MS = 3_000;
+const REFRESH_WAIT_MS = 2_000;
 
 export class HortusfoxHub {
   /**
@@ -89,8 +89,7 @@ export class HortusfoxHub {
     this.timeZone = resolveTimeZone(timeZone ?? process.env.TZ);
     this.config = null;
     this.client = null;
-    this.reset();
-    this.saved = { scope: null, thirsty: [], due: [] };
+    this.saved = { scope: null, wateringDays: null, thirsty: [], due: [] };
     this.connection = null;
     this.devicesSignature = null;
     this.widgetSignature = null;
@@ -100,6 +99,7 @@ export class HortusfoxHub {
     this.stopped = false;
     /** Problems already logged, by key: repeats go to debug. */
     this.warned = new Set();
+    this.reset();
   }
 
   reset() {
@@ -109,6 +109,8 @@ export class HortusfoxHub {
     this.downSince = null;
     this.readAt = 0;
     this.connectedLogged = false;
+    // A new server: its first failure is news again.
+    this.warned.delete('read');
   }
 
   // --- Logs ------------------------------------------------------------------
@@ -140,6 +142,7 @@ export class HortusfoxHub {
     const saved = await this.store.load();
     this.saved = {
       scope: typeof saved.scope === 'string' ? saved.scope : null,
+      wateringDays: Number.isInteger(saved.wateringDays) ? saved.wateringDays : null,
       thirsty: Array.isArray(saved.thirsty) ? saved.thirsty : [],
       due: Array.isArray(saved.due) ? saved.due : [],
     };
@@ -155,7 +158,15 @@ export class HortusfoxHub {
     await this.reconfigure(config);
   }
 
-  async reconfigure(config) {
+  /**
+   * Apply a configuration, then read. Applied inside the reading chain: a
+   * reading of the previous server never runs on the state of the new one.
+   */
+  reconfigure(config) {
+    return this.poll(() => this.applyConfig(config));
+  }
+
+  applyConfig(config) {
     const previous = this.config;
     this.config = config;
     const same =
@@ -165,6 +176,7 @@ export class HortusfoxHub {
       previous.allowSelfSigned === config.allowSelfSigned;
     if (!same) {
       this.reset();
+      this.transports.clear();
       this.client =
         config.url && config.apiKey
           ? new HortusfoxClient({
@@ -179,7 +191,6 @@ export class HortusfoxHub {
     this.devicesSignature = null;
     this.widgetSignature = null;
     this.gladys.forgetPublishedStates?.();
-    await this.poll();
   }
 
   async stop() {
@@ -201,6 +212,9 @@ export class HortusfoxHub {
 
   /** The interval, shortened to the next local midnight. */
   nextDelay() {
+    if (!this.config) {
+      return this.timings.retryMs;
+    }
     if (this.error) {
       return Math.min(this.config.pollIntervalMs, this.timings.retryMs);
     }
@@ -210,10 +224,14 @@ export class HortusfoxHub {
 
   // --- Reading ---------------------------------------------------------------
 
-  /** One reading at a time: a call during a reading waits for it, then reads. */
-  poll() {
+  /**
+   * One reading at a time: a call during a reading waits for it, then reads.
+   * @param {Function} [prepare] run first, inside the chain (a new configuration)
+   */
+  poll(prepare) {
     const run = async () => {
       try {
+        prepare?.();
         await this.read();
       } finally {
         this.schedule(this.nextDelay());
@@ -224,6 +242,10 @@ export class HortusfoxHub {
   }
 
   async read() {
+    if (!this.config) {
+      // The configuration could not be read at start-up.
+      return;
+    }
     if (!this.client) {
       await this.publishConnectionStatus();
       return;
@@ -240,6 +262,9 @@ export class HortusfoxHub {
       this.tasks = parseTasks(tasks);
       this.readAt = now;
       this.recovered(now);
+      logger.debug(
+        `Read HortusFox: ${this.plantCount()} plant(s), ${this.locations.length} location(s), ${this.tasks.length} open task(s)`,
+      );
     } catch (err) {
       if (client !== this.client) {
         return;
@@ -276,6 +301,10 @@ export class HortusfoxHub {
 
   failed(err, now) {
     const kind = err instanceof HortusfoxError ? err.kind : ERROR_KINDS.HTTP;
+    if (this.error && this.error.kind !== kind) {
+      // Another problem (down, then key refused): worth a line of its own.
+      this.warned.delete('read');
+    }
     this.error = { kind, message: err.message };
     this.downSince ??= now;
     this.problem('read', `HortusFox at ${hostOf(this.config.url)}: ${err.message}`, 'error');
@@ -454,36 +483,37 @@ export class HortusfoxHub {
 
   async fireEvents() {
     const scope = this.config.url;
+    const { wateringDays } = this.config;
     const summary = this.summary();
     // Once per watering: a plant watered again is announced again when it dries.
-    const thirstyKeys = summary.thirsty.map(({ plant }) => `${plant.id}@${plant.lastWatered}`);
-    const dueKeys = summary.due.map((task) => `${task.id}@${task.due}`);
+    const plantKey = ({ plant }) => `${plant.id}@${plant.lastWatered}`;
+    const taskKey = (task) => `${task.id}@${task.due}`;
+    const thirstyKeys = summary.thirsty.map(plantKey);
+    const dueKeys = summary.due.map(taskKey);
 
     if (this.saved.scope !== scope) {
       // First reading of this workspace: what is already to water or due is
       // known, not news. Nothing fires.
-      this.saved = { scope, thirsty: thirstyKeys, due: dueKeys };
-      this.store.save(this.saved);
+      this.remember({ scope, wateringDays, thirsty: thirstyKeys, due: dueKeys });
       return;
     }
-
-    const announcedThirsty = new Set(this.saved.thirsty);
+    // A new watering threshold is a setting, not news: the plants it makes
+    // thirsty at once are taken as known, not announced in a burst.
+    const announcedThirsty = new Set(
+      this.saved.wateringDays === wateringDays ? this.saved.thirsty : thirstyKeys,
+    );
     const announcedDue = new Set(this.saved.due);
-    const next = {
-      scope,
-      thirsty: thirstyKeys.slice(-MAX_REMEMBERED),
-      due: dueKeys.slice(-MAX_REMEMBERED),
-    };
-    if (JSON.stringify(next) !== JSON.stringify(this.saved)) {
-      this.saved = next;
-      this.store.save(this.saved);
-    }
 
-    for (const [index, { plant, location, days }] of summary.thirsty.entries()) {
-      if (announcedThirsty.has(thirstyKeys[index])) {
+    // A key is remembered once its event is accepted: an event refused by
+    // Gladys (restarting, 429) is sent again at the next reading.
+    const failed = new Set();
+    for (const entry of summary.thirsty) {
+      const key = plantKey(entry);
+      if (announcedThirsty.has(key)) {
         continue;
       }
-      await this.fire(TRIGGERS.PLANT_TO_WATER, {
+      const { plant, location, days } = entry;
+      const sent = await this.fire(TRIGGERS.PLANT_TO_WATER, {
         location: locationIds(this.gladys, location.id).device,
         plant: plant.name,
         plant_id: plant.id,
@@ -491,31 +521,53 @@ export class HortusfoxHub {
         days_since_watering: days,
         last_watered: plant.lastWatered.slice(0, 10),
       });
+      if (!sent) {
+        failed.add(key);
+      }
     }
     const today = this.today;
-    for (const [index, task] of summary.due.entries()) {
-      if (announcedDue.has(dueKeys[index])) {
+    for (const task of summary.due) {
+      const key = taskKey(task);
+      if (announcedDue.has(key)) {
         continue;
       }
-      await this.fire(TRIGGERS.TASK_DUE, {
+      const sent = await this.fire(TRIGGERS.TASK_DUE, {
         task: task.title,
         task_id: task.id,
         description: task.description.slice(0, 1000),
         due_date: task.due,
         overdue: task.due < today,
       });
+      if (!sent) {
+        failed.add(key);
+      }
+    }
+    this.remember({
+      scope,
+      wateringDays,
+      thirsty: thirstyKeys.filter((key) => !failed.has(key)).slice(-MAX_REMEMBERED),
+      due: dueKeys.filter((key) => !failed.has(key)).slice(-MAX_REMEMBERED),
+    });
+  }
+
+  remember(next) {
+    if (JSON.stringify(next) !== JSON.stringify(this.saved)) {
+      this.saved = next;
+      this.store.save(this.saved);
     }
   }
 
+  /** @returns {Promise<boolean>} whether Gladys accepted the event */
   async fire(key, data) {
     try {
       await this.gladys.publishSceneEvent(key, data);
       this.resolved('scene-event');
+      return true;
     } catch (err) {
       this.problem('scene-event', `Scene event ${key} refused: ${err.message}`);
+      return false;
     }
   }
-
   // --- Commands --------------------------------------------------------------
 
   requireClient() {
@@ -530,6 +582,8 @@ export class HortusfoxHub {
     if (err instanceof ActionFailure || !(err instanceof HortusfoxError)) {
       return err;
     }
+    // The detail stays here (already scrubbed of the key): the user sees the kind.
+    logger.warn(`Command refused by HortusFox: ${err.message}`);
     const status = err.status && err.status !== 200 ? ` (HTTP ${err.status})` : '';
     return new ActionFailure(
       allLanguages((language) =>
@@ -598,6 +652,10 @@ export class HortusfoxHub {
     if (!deviceExternalId) {
       throw new ActionFailure(ACTION_TEXT.emptyLocation);
     }
+    if (deviceExternalId === workspaceIds(this.gladys).device) {
+      throw new ActionFailure(ACTION_TEXT.notALocation);
+    }
+    let watered = 0;
     try {
       const locations = await this.freshLocations(client);
       const location = locations.find(
@@ -613,6 +671,7 @@ export class HortusfoxHub {
       // One request per plant: the API has no "whole location" route.
       for (const plant of location.plants) {
         await client.setWatered(plant.id, value);
+        watered += 1;
       }
       logger.info(
         `Location #${location.id} marked watered from Gladys (${location.plants.length} plant(s))`,
@@ -620,6 +679,11 @@ export class HortusfoxHub {
       await this.refreshAfterCommand();
       return { location, count: location.plants.length };
     } catch (err) {
+      if (watered > 0) {
+        // Stopped half way: the plants already watered show at once.
+        logger.warn(`Location watering stopped after ${watered} plant(s)`);
+        this.poll().catch(() => {});
+      }
       throw this.failure(err);
     }
   }

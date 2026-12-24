@@ -27,8 +27,7 @@ kitchen tablet, scene triggers and scene actions.
   by location or plant), _HortusFox task due_ (once per due date).
 - **Scene actions**: _Mark a HortusFox plant watered_ (by name or number),
   _Mark a HortusFox location watered_ (every plant of a location, after the
-  irrigation ran), _Mark a HortusFox task done_ (keeps a recurring task's
-  recurrence).
+  irrigation ran), _Mark a HortusFox task done_ (as the box in HortusFox, keeping the recurrence a bare API call would wipe).
 - A plant is _to water_ when its last watering is older than a threshold set
   in the configuration (7 days by default): HortusFox has no watering
   frequency per plant.

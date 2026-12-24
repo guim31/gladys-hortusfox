@@ -37,7 +37,7 @@ you of the tasks of the day.
    - **Refresh interval**: 1 to 30 minutes (5 by default). Midnight is always
      followed on time, whatever the interval;
    - **Language of the feature names**: the names given to the features when
-     a device is added (French by default), and the texts sent to scenes.
+     a device is added (French by default).
 4. Save, then **Test the connection**: it reads HortusFox and gives the number
    of plants, locations and open tasks.
 5. In the **Discovery** tab, add the devices you want.
@@ -84,7 +84,7 @@ The counters can also go on the dashboard as any device feature.
 
 - **HortusFox plant to water**: a plant reached the watering interval since
   its last watering, once per watering (watered again, it is announced again
-  when it dries). Filters: the location (a location device), the plant name.
+  when it dries). Filters: the location (a location device; the HortusFox workspace device matches no plant), the plant name.
   Information passed on to the actions: the plant, its number, its location,
   the days since its watering, the date of that watering.
 - **HortusFox task due**: an open task reached its due date, or was created
@@ -105,7 +105,7 @@ not news: nothing fires for it. A restart does not announce anything twice.
   plant of a location device to now. Results: the location, the number of
   plants watered.
 - **Mark a HortusFox task done**: ticks an open task, as its box in HortusFox
-  does; a recurring task keeps its recurrence. Give the task **title** or its
+  does. As there, a ticked recurring task is no longer rescheduled by HortusFox (its recurrence is kept: untick it in HortusFox to bring it back). Give the task **title** or its
   **number**. Results: the task, its number.
 
 ### Scene ideas

@@ -10,6 +10,7 @@ import {
   BASE_CONFIG,
   DAY,
   URL_1,
+  URL_2,
   createAll,
   createClock,
   createWorld,
@@ -294,4 +295,72 @@ test('the own timer reads HortusFox without onPoll, and wakes at midnight', asyn
   assert.equal(reads(), 2);
   assert.equal(w.hub.today, '2026-12-25');
   assert.equal(w.hub.nextDelay(), 5 * 60_000);
+});
+
+test('a new server during a reading: its first reading fires nothing', async (t) => {
+  const other = new FakeHortusfox();
+  // The second server has other plants and tasks, all already due or thirsty.
+  for (const task of other.tasks) {
+    task.id += 100;
+    task.due_date = '2026-12-01 00:00:00';
+  }
+  const w = await world(t, { otherServers: { [URL_2]: other } });
+  let release;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  const original = w.gladys.publishChangedStates.bind(w.gladys);
+  t.mock.method(w.gladys, 'publishChangedStates', async (...args) => {
+    await gate;
+    return original(...args);
+  });
+  const reading = w.hub.poll();
+  const changed = w.fake.configUpdated({ ...BASE_CONFIG, url: URL_2 });
+  release();
+  await reading;
+  await changed;
+  await w.hub.poll();
+  assert.deepEqual(w.fake.sceneEvents, []);
+  assert.equal(state(w, workspaceId(w.gladys), 'open_tasks'), 5);
+});
+
+test('a new watering threshold does not announce a burst of plants', async (t) => {
+  const w = await world(t, { config: { ...BASE_CONFIG, watering_interval: '30' } });
+  await w.fake.configUpdated({ ...BASE_CONFIG, watering_interval: '1' });
+  await w.fake.configUpdated({ ...BASE_CONFIG, watering_interval: '30' });
+  await w.fake.configUpdated({ ...BASE_CONFIG, watering_interval: '1' });
+  assert.deepEqual(events(w, 'plant_needs_water'), []);
+  assert.equal(state(w, workspaceId(w.gladys), 'plants_to_water'), 3);
+});
+
+test('an event Gladys refused is sent again at the next reading', async (t) => {
+  const clock = createClock();
+  const w = await world(t, { clock });
+  clock.advance(2 * DAY);
+  const original = w.gladys.publishSceneEvent.bind(w.gladys);
+  const mock = t.mock.method(w.gladys, 'publishSceneEvent', async () => {
+    throw new Error('HTTP 429');
+  });
+  await w.hub.poll();
+  assert.equal(mock.mock.callCount(), 1);
+  mock.mock.mockImplementation(original);
+  await w.hub.poll();
+  await w.hub.poll();
+  assert.equal(events(w, 'task_due').length, 1);
+});
+
+test('the workspace device is not a location for water_location', async (t) => {
+  const w = await world(t);
+  const ack = await w.fake.sceneAction('water_location', {
+    location: workspaceId(w.gladys).device,
+  });
+  assert.equal(ack.success, false);
+  assert.match(ack.error.fr, /n'est pas un lieu/);
+});
+
+test('a reverse proxy without HortusFox behind: does not answer', async (t) => {
+  const server = new FakeHortusfox();
+  server.handle = () => ({ status: 503, headers: {}, body: 'Service Unavailable' });
+  const w = await world(t, { server });
+  assert.match(w.fake.connectionStatus.message.en, /does not answer/);
 });

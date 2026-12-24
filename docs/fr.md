@@ -40,8 +40,7 @@ se ferme, une autre rappelle les tâches du jour.
    - **Intervalle de rafraîchissement** : de 1 à 30 minutes (5 par défaut).
      Minuit est toujours suivi à l'heure, quel que soit l'intervalle ;
    - **Langue des noms de fonctionnalités** : les noms donnés aux
-     fonctionnalités à l'ajout d'un appareil (français par défaut), et les
-     textes envoyés aux scènes.
+     fonctionnalités à l'ajout d'un appareil (français par défaut).
 4. Enregistrez, puis **Tester la connexion** : HortusFox est lu et le nombre
    de plantes, de lieux et de tâches ouvertes s'affiche.
 5. Dans l'onglet **Découverte**, ajoutez les appareils voulus.
@@ -91,8 +90,7 @@ fonctionnalité d'appareil.
 
 - **Plante HortusFox à arroser** : une plante a atteint l'intervalle
   d'arrosage depuis son dernier arrosage, une fois par arrosage (arrosée de
-  nouveau, elle est annoncée de nouveau quand elle sèche). Filtres : le lieu
-  (un appareil de lieu), le nom de la plante. Informations transmises aux
+  nouveau, elle est annoncée de nouveau quand elle sèche). Filtres : le lieu (un appareil de lieu ; l'appareil de l'espace HortusFox ne correspond à aucune plante), le nom de la plante. Informations transmises aux
   actions : la plante, son numéro, son lieu, les jours depuis son arrosage,
   la date de cet arrosage.
 - **Tâche HortusFox à faire** : une tâche ouverte a atteint son échéance, ou
@@ -115,7 +113,7 @@ fois.
   les plantes d'un appareil de lieu sur maintenant. Résultats : le lieu, le
   nombre de plantes arrosées.
 - **Marquer une tâche HortusFox faite** : coche une tâche ouverte, comme sa
-  case dans HortusFox ; une tâche récurrente garde sa récurrence. Indiquez le
+  case dans HortusFox. Comme là-bas, une tâche récurrente cochée n'est plus replanifiée par HortusFox (sa récurrence est conservée : décochez-la dans HortusFox pour la relancer). Indiquez le
   **titre** de la tâche ou son **numéro**. Résultats : la tâche, son numéro.
 
 ### Idées de scènes

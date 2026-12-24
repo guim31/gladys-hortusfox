@@ -14,8 +14,8 @@
 // Features (category/type couples of the core table, test/gladys-rules.test.js):
 //   workspace: plants to water, tasks due today, overdue tasks, open tasks
 //              (counter-sensor/integer);
-//   location:  plants to water, plants (counter-sensor/integer), days since the
-//              oldest watering (duration/integer, in days).
+//   location:  plants to water, plants, days since the oldest watering (all
+//              counter-sensor/integer, the last one in days).
 //
 // The devices are published with should_poll: false: the integration reads
 // HortusFox on its own timer (src/hub.js), every 1 to 30 minutes.
@@ -107,9 +107,11 @@ const LOCATION_FEATURES = [
   counter(FEATURE_KEYS.PLANTS),
   {
     key: FEATURE_KEYS.DAYS_SINCE_WATERING,
+    // A counter like its neighbours, not duration/integer: alone in its
+    // category, the dashboard would show "Duration (integer)" instead of the name.
     definition: {
-      category: DEVICE_FEATURE_CATEGORIES.DURATION,
-      type: DEVICE_FEATURE_TYPES.DURATION.INTEGER,
+      category: DEVICE_FEATURE_CATEGORIES.COUNTER_SENSOR,
+      type: DEVICE_FEATURE_TYPES.SENSOR.INTEGER,
       unit: DEVICE_FEATURE_UNITS.DAYS,
       read_only: true,
       has_feedback: false,

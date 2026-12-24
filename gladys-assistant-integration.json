@@ -287,10 +287,10 @@
         "es": "Idioma de los nombres de funciones"
       },
       "description": {
-        "en": "Names given to the features when a device is added, and texts sent to scenes.",
-        "fr": "Noms donnés aux fonctionnalités à l'ajout d'un appareil, et textes envoyés aux scènes.",
-        "de": "Namen der Funktionen beim Hinzufügen eines Geräts und an Szenen gesendete Texte.",
-        "es": "Nombres de las funciones al añadir un dispositivo y textos enviados a las escenas."
+        "en": "Names given to the features when a device is added.",
+        "fr": "Noms donnés aux fonctionnalités à l'ajout d'un appareil.",
+        "de": "Namen der Funktionen beim Hinzufügen eines Geräts.",
+        "es": "Nombres de las funciones al añadir un dispositivo."
       },
       "required": false,
       "default": "fr",

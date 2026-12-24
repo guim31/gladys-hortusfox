@@ -40,8 +40,7 @@ Tages.
    - **Aktualisierungsintervall**: 1 bis 30 Minuten (standardmäßig 5).
      Mitternacht wird immer pünktlich berücksichtigt, egal welches Intervall;
    - **Sprache der Funktionsnamen**: die Namen der Funktionen beim Hinzufügen
-     eines Geräts (standardmäßig Französisch) und die an Szenen gesendeten
-     Texte.
+     eines Geräts (standardmäßig Französisch).
 4. Speichern, dann **Verbindung testen**: HortusFox wird gelesen und die Zahl
    der Pflanzen, Standorte und offenen Aufgaben angezeigt.
 5. Im Reiter **Entdeckung** die gewünschten Geräte hinzufügen.
@@ -89,8 +88,7 @@ Die Zähler können wie jede Gerätefunktion auch aufs Dashboard.
 
 - **HortusFox-Pflanze zu gießen**: Eine Pflanze hat seit ihrer letzten
   Bewässerung das Gießintervall erreicht, einmal pro Bewässerung (wieder
-  gegossen, wird sie erneut gemeldet, wenn sie austrocknet). Filter: der
-  Standort (ein Standortgerät), der Name der Pflanze. An die Aktionen
+  gegossen, wird sie erneut gemeldet, wenn sie austrocknet). Filter: der Standort (ein Standortgerät; das Gerät des HortusFox-Arbeitsbereichs passt zu keiner Pflanze), der Name der Pflanze. An die Aktionen
   weitergegeben: die Pflanze, ihre Nummer, ihr Standort, die Tage seit dem
   Gießen, das Datum dieser Bewässerung.
 - **HortusFox-Aufgabe fällig**: Eine offene Aufgabe hat ihr Fälligkeitsdatum
@@ -113,8 +111,7 @@ Dafür wird nichts ausgelöst. Ein Neustart meldet nichts doppelt.
   aller Pflanzen eines Standortgeräts auf jetzt. Ergebnisse: der Standort, die
   Zahl der gegossenen Pflanzen.
 - **HortusFox-Aufgabe als erledigt markieren**: hakt eine offene Aufgabe ab,
-  wie ihr Kästchen in HortusFox; eine wiederkehrende Aufgabe behält ihre
-  Wiederholung. Gib den **Titel** der Aufgabe oder ihre **Nummer** an.
+  wie ihr Kästchen in HortusFox. Wie dort plant HortusFox eine abgehakte wiederkehrende Aufgabe nicht mehr neu ein (ihre Wiederholung bleibt erhalten: Entferne den Haken in HortusFox, um sie wieder zu starten). Gib den **Titel** der Aufgabe oder ihre **Nummer** an.
   Ergebnisse: die Aufgabe, ihre Nummer.
 
 ### Szenenideen

@@ -51,12 +51,20 @@ const TLS_CODES = new Set([
   'ERR_TLS_CERT_ALTNAME_INVALID',
 ]);
 
+// https:// on a plain HTTP port: something answers, not in TLS.
+const NOT_TLS_CODES = new Set(['EPROTO', 'ERR_SSL_WRONG_VERSION_NUMBER']);
+
 function networkError(err) {
   if (TLS_CODES.has(err.code)) {
     return new HortusfoxError(ERROR_KINDS.TLS, `Certificate refused (${err.code})`);
   }
+  if (NOT_TLS_CODES.has(err.code)) {
+    return new HortusfoxError(ERROR_KINDS.NOT_HORTUSFOX, `No TLS answer (${err.code})`);
+  }
   return new HortusfoxError(ERROR_KINDS.UNREACHABLE, err.code ? `${err.code}` : err.message);
 }
+
+const REQUEST_TIMEOUT_MS = 8_000;
 
 // Hours per recurrence unit, as HortusFox stores them (TasksModel::$scope_quantities).
 const SCOPE_HOURS = { hours: 1, days: 24, weeks: 24 * 7, months: 24 * 7 * 4, years: 24 * 365 };
@@ -88,6 +96,8 @@ export class HortusfoxClient {
       response = await this.request(`${this.url}${path}`, {
         form: { token: this.apiKey, ...fields },
         insecure: this.insecure,
+        // A scene action answers within 20 s: a read, a write and the refresh fit.
+        timeoutMs: REQUEST_TIMEOUT_MS,
       });
     } catch (err) {
       throw networkError(err);
@@ -98,6 +108,10 @@ export class HortusfoxClient {
     }
     if (status === 429) {
       throw new HortusfoxError(ERROR_KINDS.RATE_LIMIT, 'HTTP 429', status);
+    }
+    if (status === 502 || status === 503 || status === 504) {
+      // A reverse proxy whose HortusFox is down.
+      throw new HortusfoxError(ERROR_KINDS.UNREACHABLE, `HTTP ${status}`, status);
     }
     if (status >= 300 && status < 400) {
       throw new HortusfoxError(ERROR_KINDS.REDIRECT, `HTTP ${status}`, status);

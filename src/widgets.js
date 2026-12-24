@@ -14,7 +14,7 @@
 // -----------------------------------------------------------------------------
 
 import { WIDGET_COLORS } from '@gladysassistant/integration-sdk';
-import { locationIds, locationName } from './devices.js';
+import { locationIds, locationName, workspaceIds } from './devices.js';
 import { WIDGET_KEY } from './hub.js';
 import { ActionFailure, doneMessage, pick } from './texts.js';
 
@@ -97,7 +97,9 @@ async function get(hub, { settings = {}, language = 'en' }) {
   if (hub.error && hub.readAt === 0) {
     return message(TEXT.noAnswer, language);
   }
-  const device = settings.device || null;
+  // The workspace device stands for the whole workspace.
+  const chosen = settings.device || null;
+  const device = chosen === workspaceIds(hub.gladys).device ? null : chosen;
   const location = device ? hub.locationOf(device) : null;
   if (device && !location) {
     return message(TEXT.unknown, language);

@@ -279,7 +279,13 @@ long, et sur un « Sie »/« Ihr… » de politesse en allemand. Le store exige 
   vers la page de connexion. Chaque ligne JSON double ses colonnes en clés numériques (`"0"`, `"1"`…).
 - **`/api/tasks/edit` réécrit la récurrence à chaque appel** : sans `recurring_time` et `recurring_scope`, une
   tâche récurrente perd sa récurrence (NULL) et son unité repasse en `hours`. Renvoyer la valeur stockée
-  divisée par l'unité (`recurring_time` est stocké en heures). Un test le fige.
+  divisée par l'unité (`recurring_time` est stocké en heures). Un test le fige. Cochée (`done=1`), une tâche
+  récurrente n'est plus replanifiée (`cronjobRecurring` ne voit que `done = 0`), comme avec la case de HortusFox :
+  le dire dans la doc, ne pas promettre le contraire.
+- Les réglages et événements se font **dans la chaîne de lecture** (`poll(prepare)`) : une reconfiguration
+  appliquée pendant une lecture faisait publier des zéros et annoncer d'un coup tout le nouveau serveur. Changer
+  le seuil d'arrosage recale les plantes déjà assoiffées sans rien déclencher ; une clé d'événement n'est
+  retenue qu'une fois l'événement accepté par Gladys.
 - `/api/plants/update` sur un id inconnu répond 200 sans rien changer : chercher la plante avant.
 - **Dates sans fuseau** (`2026-12-14 09:30:00`, fuseau `APP_TIMEZONE` du serveur) : lues comme dates locales
   dans le fuseau de Gladys. « En retard » à la HortusFox : `DATE(due_date) < CURRENT_DATE` (calendaire).

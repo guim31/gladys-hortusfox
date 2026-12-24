@@ -38,8 +38,7 @@ le recuerda las tareas del día.
    - **Intervalo de actualización**: de 1 a 30 minutos (5 por defecto). La
      medianoche se sigue siempre a tiempo, sea cual sea el intervalo;
    - **Idioma de los nombres de funciones**: los nombres de las funciones al
-     añadir un dispositivo (francés por defecto) y los textos enviados a las
-     escenas.
+     añadir un dispositivo (francés por defecto).
 4. Guarde y luego **Probar la conexión**: se lee HortusFox y se muestra el
    número de plantas, ubicaciones y tareas abiertas.
 5. En la pestaña **Descubrimiento**, añada los dispositivos que desee.
@@ -88,8 +87,7 @@ dispositivo.
 
 - **Planta de HortusFox por regar**: una planta ha alcanzado el intervalo de
   riego desde su último riego, una vez por riego (regada de nuevo, se anuncia
-  otra vez cuando se seca). Filtros: la ubicación (un dispositivo de
-  ubicación), el nombre de la planta. Información transmitida a las acciones:
+  otra vez cuando se seca). Filtros: la ubicación (un dispositivo de ubicación; el dispositivo del espacio de HortusFox no corresponde a ninguna planta), el nombre de la planta. Información transmitida a las acciones:
   la planta, su número, su ubicación, los días desde su riego, la fecha de
   ese riego.
 - **Tarea de HortusFox pendiente**: una tarea abierta ha alcanzado su fecha de
@@ -111,7 +109,7 @@ nuevo: no se dispara nada por ello. Un reinicio no anuncia nada dos veces.
   todas las plantas de un dispositivo de ubicación en este momento.
   Resultados: la ubicación, el número de plantas regadas.
 - **Marcar una tarea de HortusFox como hecha**: marca una tarea abierta, como
-  su casilla en HortusFox; una tarea recurrente conserva su recurrencia.
+  su casilla en HortusFox. Como allí, HortusFox ya no vuelve a programar una tarea recurrente marcada (su recurrencia se conserva: desmárquela en HortusFox para reactivarla).
   Indique el **título** de la tarea o su **número**. Resultados: la tarea, su
   número.
 

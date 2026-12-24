@@ -94,3 +94,30 @@ test('a command from Gladys writes one line; never the key, even at debug', asyn
     'never a refused key, which HortusFox echoes in its answer',
   );
 });
+
+test('after a corrected key, the next outage is logged again', async (t) => {
+  const logs = captureLogs(t);
+  const w = await world(t, { config: { url: URL_1, api_key: 'wrong-key-0123456789' } });
+  await w.fake.configUpdated({ url: URL_1, api_key: API_KEY });
+  logs.clear();
+  w.server.online = false;
+  await w.hub.poll();
+  assert.equal(logs.lines.length, 1, logs.texts().join('\n'));
+  assert.match(logs.lines[0].text, /ECONNREFUSED/);
+});
+
+test('a command refused by HortusFox is logged, without the key', async (t) => {
+  const logs = captureLogs(t);
+  const w = await world(t);
+  logs.clear();
+  w.server.handle = () => ({
+    status: 200,
+    headers: {},
+    body: JSON.stringify({ code: 500, msg: `Invalid token: ${API_KEY}` }),
+  });
+  const ack = await w.fake.sceneAction('water_plant', { plant: '#1' });
+  assert.equal(ack.success, false);
+  const text = logs.texts().join('\n');
+  assert.match(text, /Command refused by HortusFox: code 500 Invalid token: \*\*\*/);
+  assert.ok(!text.includes(API_KEY));
+});

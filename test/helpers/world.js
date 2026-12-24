@@ -18,6 +18,7 @@ import { API_KEY, FakeHortusfox, createNetwork } from './fakeHortusfox.js';
 process.env.LOG_LEVEL ??= 'silent';
 
 export const URL_1 = 'http://192.0.2.30:8080';
+export const URL_2 = 'http://192.0.2.31:8080';
 export const TIME_ZONE = 'Europe/Paris';
 // The fixtures were captured on 24/12/2026 in the morning (Paris time); the
 // tests start the same day at 10:56 in Paris.
@@ -46,9 +47,10 @@ export async function createWorld({
   dataDir = mkdtempSync(join(tmpdir(), 'gladys-hortusfox-')),
   timings = {},
   timers = false,
+  otherServers = {},
 } = {}) {
   const hortusfox = server ?? new FakeHortusfox();
-  const network = createNetwork({ [URL_1]: hortusfox });
+  const network = createNetwork({ [URL_1]: hortusfox, ...otherServers });
   const gladys = createFakeGladys({ config, devices });
   const app = registerHandlers(gladys, {
     store: new Store(dataDir),
