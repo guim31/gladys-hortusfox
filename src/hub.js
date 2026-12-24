@@ -37,6 +37,7 @@ import {
   ActionFailure,
   CONNECTION_TEXT,
   ERROR_TEXT,
+  INIT_FAILED,
   REPORT_TEXT,
   allLanguages,
   pick,
@@ -435,6 +436,10 @@ export class HortusfoxHub {
   }
 
   connectionStatus() {
+    if (!this.config) {
+      // The configuration could not be read at start-up.
+      return { connected: false, message: INIT_FAILED };
+    }
     if (!this.config.url) {
       return {
         connected: false,

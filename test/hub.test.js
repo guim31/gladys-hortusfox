@@ -364,3 +364,13 @@ test('a reverse proxy without HortusFox behind: does not answer', async (t) => {
   const w = await world(t, { server });
   assert.match(w.fake.connectionStatus.message.en, /does not answer/);
 });
+
+test('no configuration from Gladys: the test action fails cleanly', async (t) => {
+  // What the hub is left with when getConfig fails at start-up.
+  const w = await world(t, { connect: false });
+  assert.equal(w.hub.config, null);
+  await assert.rejects(w.hub.testConnection(), (err) => {
+    assert.match(err.message.fr, /initialisation a échoué/);
+    return true;
+  });
+});
