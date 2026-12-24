@@ -19,7 +19,8 @@ process.env.LOG_LEVEL ??= 'silent';
 
 export const URL_1 = 'http://192.0.2.30:8080';
 export const TIME_ZONE = 'Europe/Paris';
-// The fixtures were captured on 24/12/2026 at 09:55 UTC (10:55 in Paris).
+// The fixtures were captured on 24/12/2026 in the morning (Paris time); the
+// tests start the same day at 10:56 in Paris.
 export const START = Date.UTC(2026, 11, 24, 9, 56, 0);
 export const DAY = 24 * 60 * 60_000;
 
