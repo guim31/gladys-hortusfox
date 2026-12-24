@@ -1,169 +1,229 @@
 // -----------------------------------------------------------------------------
-// Dashboard widgets (SDK v0.14+, Gladys 5.1+).
+// Dashboard widget (manifest `widgets`, Gladys 5.1+): `garden_today`.
 //
-// A widget puts the integration's own data on the Gladys dashboard without a
-// dedicated core widget. The manifest `widgets` field declares its identity
-// (key, label, icon, optional per-instance `settings`); at runtime the
-// integration returns a DECLARATIVE content — `text`, `value`, `gauge`,
-// `status`, `chart`, `card-list`, `image`, `button` — that the core renders
-// with its own theme, dark mode and translations. No HTML, no CSS.
+// The use case: the kitchen tablet shows which plants are thirsty and which
+// garden tasks are due, and a tap records a watering or a task done without
+// opening HortusFox. For the whole workspace, or for one location (a location
+// device chosen in the widget settings).
 //
-// Each entry of WIDGETS is keyed by the widget `key` and exposes:
-//   - get(gladys, { settings, language, units, config }): the content,
-//     registered by index.js with `gladys.onWidgetGet(key, ...)`;
-//   - action(gladys, { actionKey, params, settings, config }) (optional): a
-//     tapped `button` carrying an `action`, registered with
-//     `gladys.onWidgetAction`.
-//
-// Check your contents in the tests with `validateWidgetContent` (exported by
-// the SDK, see test/widgets.test.js), or run with DEBUG=gladys-integration-sdk
-// to have the SDK log every violation of the vocabulary and the budget.
+// Budget (8 components, 6 tiles, 1 status, 4 buttons, 2 texts): two tiles
+// (plants to water, tasks due), one status list (the thirstiest plants, then
+// the tasks, overdue first), and up to four buttons. The tasks and the buttons
+// can be hidden in the settings. The figures are values, not bound to device
+// features, so the widget works before any device is added to Gladys.
 // -----------------------------------------------------------------------------
 
-import {
-  createLogger,
-  DEVICE_FEATURE_CATEGORIES,
-  DEVICE_TRANSPORTS,
-  WIDGET_COLORS,
-} from '@gladysassistant/integration-sdk';
-import { identifyDevice } from './devices/index.js';
-import { weatherStation } from './devices/weatherStation.js';
-import { plug } from './devices/plug.js';
-import { light } from './devices/light.js';
+import { WIDGET_COLORS } from '@gladysassistant/integration-sdk';
+import { locationIds, locationName } from './devices.js';
+import { WIDGET_KEY } from './hub.js';
+import { ActionFailure, doneMessage, pick } from './texts.js';
 
-const logger = createLogger({ name: 'widgets' });
+// Action keys of the buttons: permanent once published (unique, the core
+// drops a button whose key is taken).
+export const WATER_ACTIONS = ['water_1', 'water_2', 'water_3', 'water_4'];
+export const DONE_ACTIONS = ['done_1', 'done_2', 'done_3', 'done_4'];
+const MAX_BUTTONS = 4;
+const MAX_ROWS = 10;
 
-// Widget key, as declared in the manifest `widgets` field.
-export const DEMO_STATUS_WIDGET = 'demo_status';
-
-// Keys of the `button` actions the demo_status content declares.
-const DEMO_STATUS_ACTIONS = { IDENTIFY_LIGHT: 'identify_light' };
-
-// How the plug transport reads in the status list.
-const TRANSPORT_STATUS = {
-  [DEVICE_TRANSPORTS.LOCAL]: { value: { en: 'Local', fr: 'Locale' }, color: WIDGET_COLORS.SUCCESS },
-  [DEVICE_TRANSPORTS.CLOUD]: { value: { en: 'Cloud', fr: 'Cloud' }, color: WIDGET_COLORS.INFO },
-  [DEVICE_TRANSPORTS.UNREACHABLE]: {
-    value: { en: 'Unreachable', fr: 'Injoignable' },
-    color: WIDGET_COLORS.DANGER,
+export const TEXT = {
+  configure: {
+    en: 'Enter the address of your HortusFox and an API key in the configuration of the integration.',
+    fr: "Saisissez l'adresse de votre HortusFox et une clé d'API dans la configuration de l'intégration.",
+    de: 'Gib die Adresse deines HortusFox und einen API-Schlüssel in der Konfiguration der Integration ein.',
+    es: 'Introduzca la dirección de su HortusFox y una clave de API en la configuración de la integración.',
   },
+  unknown: {
+    en: 'This location is no longer active in HortusFox: choose another device in the widget settings.',
+    fr: "Ce lieu n'est plus actif dans HortusFox : choisissez un autre appareil dans les réglages du widget.",
+    de: 'Dieser Standort ist in HortusFox nicht mehr aktiv: Wähle ein anderes Gerät in den Widget-Einstellungen.',
+    es: 'Esta ubicación ya no está activa en HortusFox: elija otro dispositivo en la configuración del widget.',
+  },
+  noAnswer: {
+    en: 'HortusFox does not answer: see the Configuration screen of the integration.',
+    fr: "HortusFox ne répond pas : voir l'écran Configuration de l'intégration.",
+    de: 'HortusFox antwortet nicht: Sieh dir die Konfiguration der Integration an.',
+    es: 'HortusFox no responde: consulte la pantalla de configuración de la integración.',
+  },
+  stale: {
+    en: 'HortusFox does not answer: last known state.',
+    fr: 'HortusFox ne répond pas : dernier état connu.',
+    de: 'HortusFox antwortet nicht: letzter bekannter Stand.',
+    es: 'HortusFox no responde: último estado conocido.',
+  },
+  nothing: {
+    en: 'Nothing to water or to do today.',
+    fr: "Rien à arroser ni à faire aujourd'hui.",
+    de: 'Heute gibt es nichts zu gießen und nichts zu tun.',
+    es: 'Hoy no hay nada que regar ni que hacer.',
+  },
+  nothingToWater: {
+    en: 'No plant to water.',
+    fr: 'Aucune plante à arroser.',
+    de: 'Keine Pflanze zu gießen.',
+    es: 'Ninguna planta por regar.',
+  },
+  unknownButton: {
+    en: 'Unknown button: reload the dashboard.',
+    fr: 'Bouton inconnu : rechargez le tableau de bord.',
+    de: 'Unbekannte Taste: Lade das Dashboard neu.',
+    es: 'Botón desconocido: vuelva a cargar el panel.',
+  },
+  toWater: { en: 'To water', fr: 'À arroser', de: 'Zu gießen', es: 'Por regar' },
+  tasks: { en: 'Tasks due', fr: 'Tâches dues', de: 'Fällige Aufgaben', es: 'Tareas pendientes' },
+  overdue: { en: 'Overdue', fr: 'En retard', de: 'Überfällig', es: 'Atrasada' },
+  today: { en: 'Today', fr: "Aujourd'hui", de: 'Heute', es: 'Hoy' },
+  days: { en: 'd', fr: 'j', de: 'T.', es: 'd' },
 };
 
-// A live tile references a feature by its external_id: read it from the
-// discovery payload itself, so the widget and the device never disagree.
-function featureExternalId(gladys, config, blueprint, category) {
-  const device = blueprint.buildDevice(gladys, config);
-  return device.features.find((feature) => feature.category === category).external_id;
+const t = (text, language) => pick(text, language);
+const fit = (text, max) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
+
+function message(text, language) {
+  return {
+    ttl_seconds: 300,
+    components: [{ type: 'text', variant: 'body', text: t(text, language) }],
+  };
 }
 
-function plugConnectionStatus(gladys, config) {
-  const { transport, degraded } = plug.transport(gladys, config);
-  const { value, color } = TRANSPORT_STATUS[transport];
-  if (degraded) {
+const bool = (value, fallback) =>
+  value === undefined || value === null || value === ''
+    ? fallback
+    : value === true || value === 'true';
+
+async function get(hub, { settings = {}, language = 'en' }) {
+  if (!hub.client) {
+    return message(TEXT.configure, language);
+  }
+  if (hub.error && hub.readAt === 0) {
+    return message(TEXT.noAnswer, language);
+  }
+  const device = settings.device || null;
+  const location = device ? hub.locationOf(device) : null;
+  if (device && !location) {
+    return message(TEXT.unknown, language);
+  }
+  const showTasks = bool(settings.show_tasks, true) && !location;
+  const showButtons = bool(settings.show_buttons, true) && !hub.error;
+  const summary = hub.summary();
+  const thirsty = location
+    ? summary.thirsty.filter((entry) => entry.location.id === location.id)
+    : summary.thirsty;
+  const tasks = showTasks ? summary.due : [];
+
+  const components = [];
+  if (hub.error) {
+    components.push({ type: 'text', variant: 'caption', text: t(TEXT.stale, language) });
+  }
+  components.push({
+    type: 'value',
+    value: thirsty.length,
+    label: t(TEXT.toWater, language),
+    icon: 'droplet',
+    color: thirsty.length > 0 ? WIDGET_COLORS.WARNING : WIDGET_COLORS.SUCCESS,
+  });
+  if (showTasks) {
+    components.push({
+      type: 'value',
+      value: tasks.length,
+      label: t(TEXT.tasks, language),
+      icon: 'check-square',
+      color: summary.overdue > 0 ? WIDGET_COLORS.DANGER : WIDGET_COLORS.NEUTRAL,
+    });
+  }
+  if (thirsty.length === 0 && tasks.length === 0) {
+    components.push({
+      type: 'text',
+      variant: 'body',
+      text: t(showTasks ? TEXT.nothing : TEXT.nothingToWater, language),
+    });
+    return { ttl_seconds: 300, components };
+  }
+
+  // Where a plant is: the name given in Gladys to its location device.
+  const where = (entry) =>
+    location
+      ? null
+      : hub.deviceName(
+          locationIds(hub.gladys, entry.location.id).device,
+          locationName(entry.location),
+        );
+  const today = hub.today;
+  const plantRows = thirsty.map((entry) => {
+    const place = where(entry);
+    const age = `${entry.days} ${t(TEXT.days, language)}`;
     return {
-      value: { en: `${value.en} (degraded mode)`, fr: `${value.fr} (mode dégradé)` },
+      label: fit(entry.plant.name, 40),
+      icon: 'droplet',
+      value: fit(place ? `${age} · ${place.replace(/^HortusFox /, '')}` : age, 40),
       color: WIDGET_COLORS.WARNING,
     };
+  });
+  const taskRows = tasks.map((task) => {
+    const late = task.due < today;
+    return {
+      label: fit(task.title, 40),
+      icon: late ? 'alert-circle' : 'calendar',
+      value: t(late ? TEXT.overdue : TEXT.today, language),
+      color: late ? WIDGET_COLORS.DANGER : WIDGET_COLORS.NEUTRAL,
+    };
+  });
+  // Both kinds keep a place in the ten rows when there are both.
+  const taskShare = Math.min(taskRows.length, Math.max(MAX_ROWS - plantRows.length, MAX_ROWS / 2));
+  const rows = [...plantRows.slice(0, MAX_ROWS - taskShare), ...taskRows.slice(0, taskShare)];
+  components.push({ type: 'status', items: rows });
+
+  if (showButtons) {
+    // The thirstiest plants and the oldest tasks share the four buttons. What
+    // the user saw travels with the button: a tap on a stale widget must not
+    // water twice or complete another occurrence.
+    const taskButtons = Math.min(
+      tasks.length,
+      Math.max(MAX_BUTTONS - thirsty.length, MAX_BUTTONS / 2),
+    );
+    thirsty.slice(0, MAX_BUTTONS - taskButtons).forEach((entry, index) => {
+      components.push({
+        type: 'button',
+        label: fit(entry.plant.name, 24),
+        icon: 'droplet',
+        style: 'secondary',
+        action: {
+          key: WATER_ACTIONS[index],
+          params: { id: entry.plant.id, watered: entry.plant.lastWatered },
+        },
+      });
+    });
+    tasks.slice(0, taskButtons).forEach((task, index) => {
+      components.push({
+        type: 'button',
+        label: fit(task.title, 24),
+        icon: 'check',
+        style: 'secondary',
+        action: { key: DONE_ACTIONS[index], params: { id: task.id, due: task.due } },
+      });
+    });
   }
-  return { value, color };
+  return { ttl_seconds: 300, components };
+}
+
+async function action(hub, { actionKey, params = {} }) {
+  if (!Number.isInteger(params.id)) {
+    throw new ActionFailure(TEXT.unknownButton);
+  }
+  if (WATER_ACTIONS.includes(actionKey)) {
+    const { plant } = await hub.waterPlant(params.id, {
+      expected: typeof params.watered === 'string' ? params.watered : undefined,
+    });
+    return doneMessage('watered', plant.name);
+  }
+  if (DONE_ACTIONS.includes(actionKey)) {
+    const { task } = await hub.completeTask(params.id, {
+      expectedDue: typeof params.due === 'string' ? params.due : null,
+    });
+    return doneMessage('taskDone', task.title);
+  }
+  throw new ActionFailure(TEXT.unknownButton);
 }
 
 export const WIDGETS = {
-  [DEMO_STATUS_WIDGET]: {
-    // `settings` holds the per-instance values of the declared `settings`
-    // (none here); `language` and `units` are those of the user viewing the
-    // dashboard, for the values you format yourself. Multi-language objects
-    // (`{ en, fr }`) are picked by the core, like everywhere else.
-    async get(gladys, { config }) {
-      logger.debug(`onWidgetGet <- ${DEMO_STATUS_WIDGET}`);
-      return {
-        // Reload policy: the computed parts below only change with the
-        // config, and index.js nudges the widget on every (re)connection and
-        // config update (see refreshWidgets) — the TTL is just a safety net.
-        ttl_seconds: 300,
-        components: [
-          // Device-bound tiles: LIVE, they follow the published states over
-          // the core's real-time path. No TTL, no nudge involved.
-          {
-            type: 'value',
-            label: { en: 'Temperature', fr: 'Température' },
-            icon: 'thermometer',
-            device_feature: featureExternalId(
-              gladys,
-              config,
-              weatherStation,
-              DEVICE_FEATURE_CATEGORIES.TEMPERATURE_SENSOR,
-            ),
-          },
-          {
-            type: 'value',
-            label: { en: 'Office plug', fr: 'Prise du bureau' },
-            icon: 'zap',
-            device_feature: featureExternalId(
-              gladys,
-              config,
-              plug,
-              DEVICE_FEATURE_CATEGORIES.ENERGY_SENSOR,
-            ),
-          },
-          // Computed rows: what the integration knows that no device feature
-          // carries. Served from the core cache until the TTL or a nudge.
-          {
-            type: 'status',
-            items: [
-              {
-                label: { en: 'Plug connection', fr: 'Connexion de la prise' },
-                icon: 'wifi',
-                ...plugConnectionStatus(gladys, config),
-              },
-              {
-                label: { en: 'Observed location', fr: 'Position observée' },
-                icon: 'map-pin',
-                value: `${config.latitude.toFixed(2)}, ${config.longitude.toFixed(2)}`,
-                color: WIDGET_COLORS.NEUTRAL,
-              },
-            ],
-          },
-          // `params` are declared HERE and sent back as-is: the handler never
-          // receives user input (a dashboard can hang on a public wall).
-          {
-            type: 'button',
-            label: { en: 'Identify the light', fr: 'Identifier la lampe' },
-            icon: 'eye',
-            style: 'secondary',
-            action: {
-              key: DEMO_STATUS_ACTIONS.IDENTIFY_LIGHT,
-              params: { device: light.deviceExternalId(gladys) },
-            },
-          },
-        ],
-      };
-    },
-
-    // Resolve an optional toast (string or multi-language object, ≤ 200
-    // characters). After a successful action the core drops the cached
-    // content and every open dashboard refetches it: no nudge needed.
-    async action(gladys, { actionKey, params, config }) {
-      logger.info(`onWidgetAction <- ${DEMO_STATUS_WIDGET}.${actionKey}`);
-      if (actionKey === DEMO_STATUS_ACTIONS.IDENTIFY_LIGHT) {
-        return identifyDevice(gladys, params.device, config);
-      }
-      // Throwing acks the action as failed: the message reaches the user.
-      throw new Error(`Unknown widget action: ${actionKey}`);
-    },
-  },
+  [WIDGET_KEY]: { get, action },
 };
-
-/**
- * Freshness nudge: ask the core to re-pull every widget NOW instead of
- * waiting for the content TTL. Call it when you KNOW a computed content
- * changed (here: the config, which drives the plug transport and the observed
- * location) — and after every (re)connection, since the nudges are
- * fire-and-forget: rate-limited core-side to 1 per 10 s per widget, dropped
- * silently while disconnected.
- */
-export function refreshWidgets(gladys) {
-  for (const key of Object.keys(WIDGETS)) {
-    gladys.requestWidgetRefresh(key);
-  }
-}

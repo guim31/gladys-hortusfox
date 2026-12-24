@@ -30,6 +30,22 @@ Gladys before reporting a problem.
 
 In scope: the code of this repository and the Docker image it publishes.
 
+What the integration handles:
+
+- the **HortusFox API key**, stored by Gladys in the integration
+  configuration (a `secret` field), sent only to the configured HortusFox
+  address, in the body of POST requests (never in a URL), and never logged —
+  not even when HortusFox echoes a refused key in its answer;
+- under `/data`, only `hortusfox-state.json`: the plants and tasks already
+  announced to scenes (ids and dates, no key, no name);
+- network: outgoing HTTP(S) requests to the configured HortusFox address
+  only. With "Accept self-signed certificates" ticked, the certificate of that
+  address is not verified.
+
+The API key gives the access HortusFox grants to API keys: reading and
+changing the plants, locations, tasks and inventory of the workspace. The
+integration only reads, records waterings and ticks tasks.
+
 Out of scope: Gladys Assistant itself (see its
 [security policy](https://github.com/GladysAssistant/Gladys/security/policy)),
-and the third-party services and devices the integration talks to.
+and HortusFox itself.

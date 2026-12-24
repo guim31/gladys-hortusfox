@@ -1,67 +1,160 @@
-# Template de démonstration
+# HortusFox
 
-Ceci est la documentation utilisateur de l'intégration. Gladys ré-héberge ce
-fichier et affiche un lien **Documentation** permanent vers lui dans l'écran
-de configuration (dans la langue de l'utilisateur, avec l'anglais en repli) —
-c'est au moment de configurer que l'utilisateur en a le plus besoin. Gardez
-les courtes indications d'accueil dans les blocs `section` du `config_schema`
-du manifest ; mettez ici le pas-à-pas détaillé (captures d'écran, dépannage…).
+Retrouvez vos plantes et vos tâches de jardin [HortusFox](https://www.hortusfox.com)
+dans Gladys : quelles plantes ont soif, quelles tâches sont à faire, dans
+chaque lieu de la maison et du jardin. Un appui sur le tableau de bord
+enregistre un arrosage, une scène marque le jardin arrosé quand l'électrovanne
+se ferme, une autre rappelle les tâches du jour.
 
-## Ce que vous obtenez
+> **Vos retours sont les bienvenus.** Cette intégration a été testée sur un
+> vrai HortusFox (image Docker `ghcr.io/danielbrendel/hortusfox-web`,
+> version 6.4, décembre 2026), pas encore au quotidien. Si quelque chose ne
+> fonctionne pas comme décrit, dites-le sur le
+> [forum Gladys](https://community.gladysassistant.com) ou dans les
+> [issues](https://github.com/guim31/gladys-hortusfox/issues).
 
-Six appareils de démonstration apparaissent après l'installation : une
-station météo (vraies données Open-Meteo), un interrupteur, une lampe
-variable, une prise connectée avec mesure de puissance, un détecteur de
-mouvement et une caméra.
+## Ce qu'il vous faut
 
-## Configuration
+- Gladys Assistant 5.1.0 ou plus récent.
+- Un **HortusFox auto-hébergé**, joignable depuis Gladys.
+- Une **clé d'API** de l'espace de travail. Dans HortusFox, en
+  administrateur : **Admin** → onglet **API** → ajoutez une clé, et copiez-la
+  (32 caractères). Si HortusFox le demande, activez aussi l'API à cet endroit.
 
-1. Ouvrez l'onglet **Configuration** de l'intégration.
-2. Renseignez la **latitude** et la **longitude** que la station météo de
-   démonstration doit observer (Paris par défaut), et choisissez votre unité
-   de température. L'**intervalle de rafraîchissement** règle la fréquence
-   de lecture de la station météo et de la puissance de la prise : toutes
-   les 5 minutes par défaut, toutes les minutes au plus.
-3. Enregistrez : les appareils apparaissent dans l'onglet **Découverte**,
-   prêts à être ajoutés.
+## Installation
 
-Le réglage **Préférer la connexion locale** pilote la prise de
-démonstration : elle affiche en badge le canal réellement utilisé (local ou
-cloud), avec un point orange quand elle fonctionne en mode dégradé (local
-refusé, bascule cloud).
+1. Dans Gladys, **Intégrations** → installez **HortusFox**.
+2. Dans l'écran **Configuration**, renseignez :
+   - **Adresse** : l'adresse de HortusFox, par exemple
+     `http://192.168.1.20:8080`, ou `https://plantes.example.org` derrière un
+     proxy inverse (un préfixe de chemin comme `/hortusfox` est conservé) ;
+   - **Clé d'API** : la clé créée dans HortusFox.
+3. Options :
+   - **Arroser après** : une plante est _à arroser_ quand son dernier arrosage
+     date d'au moins ce nombre de jours, de 1 à 30 (7 par défaut). HortusFox
+     n'a pas de fréquence d'arrosage par plante : le seuil est le même pour
+     toutes ;
+   - **Accepter les certificats auto-signés** : pour une adresse en
+     `https://` avec un certificat auto-signé, sur votre propre serveur
+     seulement ;
+   - **Intervalle de rafraîchissement** : de 1 à 30 minutes (5 par défaut).
+     Minuit est toujours suivi à l'heure, quel que soit l'intervalle ;
+   - **Langue des noms de fonctionnalités** : les noms donnés aux
+     fonctionnalités à l'ajout d'un appareil (français par défaut), et les
+     textes envoyés aux scènes.
+4. Enregistrez, puis **Tester la connexion** : HortusFox est lu et le nombre
+   de plantes, de lieux et de tâches ouvertes s'affiche.
+5. Dans l'onglet **Découverte**, ajoutez les appareils voulus.
 
-## Actions
+## Appareils
 
-- **Tester le fournisseur météo** — effectue une requête en direct vers
-  Open-Meteo et affiche la température et l'humidité actuelles sous le
-  bouton.
-- **Identifier un appareil** — choisissez un de vos appareils dans la liste
-  et il se signale (la lampe de démonstration « clignote » dans les logs).
+**HortusFox** (l'espace de travail) a quatre fonctionnalités :
 
-## Scènes
+| Fonctionnalité      | Ce qu'elle indique                                                 |
+| ------------------- | ------------------------------------------------------------------ |
+| `Plantes à arroser` | plantes des lieux actifs dont le dernier arrosage est assez ancien |
+| `Tâches du jour`    | tâches ouvertes dont l'échéance est aujourd'hui                    |
+| `Tâches en retard`  | tâches ouvertes dont l'échéance est passée                         |
+| `Tâches ouvertes`   | toutes les tâches non faites, avec ou sans échéance                |
 
-L'intégration ajoute ses propres cartes à l'éditeur de scènes (Gladys 5.1
-ou plus récent), dans la catégorie **Intégrations** :
+**HortusFox _lieu_**, un par lieu actif de HortusFox (salon, balcon,
+serre…), en a trois :
 
-- **Mouvement détecté** (déclencheur) — lance la scène quand un détecteur
-  de démonstration voit bouger quelque chose. Choisissez éventuellement le
-  détecteur et ce qui a bougé (personne, animal) ; laissés vides, toute
-  détection correspond. Les actions suivantes peuvent lire ce qui a bougé
-  avec `{{triggerEvent.data.target}}`.
-- **Identifier un appareil** (action) — fait se signaler l'appareil choisi.
-  Elle indique si l'appareil a pu se signaler, pour que les actions
-  suivantes puissent en dépendre.
+| Fonctionnalité                | Ce qu'elle indique                                             |
+| ----------------------------- | -------------------------------------------------------------- |
+| `Plantes à arroser`           | plantes du lieu dont le dernier arrosage est assez ancien      |
+| `Plantes`                     | plantes du lieu (les plantes archivées sont exclues)           |
+| `Plus vieil arrosage (jours)` | jours depuis l'arrosage de la plante la plus assoiffée du lieu |
+
+Une plante **sans date d'arrosage** dans HortusFox compte comme plante, jamais
+comme _à arroser_ : arrosez-la une fois (ou saisissez la date) pour la suivre.
+Les jours et « aujourd'hui » sont des jours calendaires, dans le fuseau horaire
+de Gladys. L'API de HortusFox ne rattache pas les tâches à un lieu : elles ne
+sont comptées que sur l'espace de travail.
 
 ## Tableau de bord
 
-Ajoutez le widget **État de la démo** à un tableau de bord : il affiche en
-direct la température de la station météo et la puissance de la prise du
-bureau, la connexion utilisée par la prise (en orange si dégradée) et la
-position observée. Son bouton **Identifier la lampe** fait se signaler la
-lampe de démonstration.
+Le widget **Plantes et tâches** affiche deux tuiles (plantes à arroser,
+tâches dues), la liste des plantes les plus assoiffées avec leurs jours sans
+eau et leur lieu, puis les tâches en retard et celles du jour, et jusqu'à
+quatre boutons : un appui sur une plante enregistre un arrosage maintenant, un
+appui sur une tâche la marque comme faite. Choisissez un appareil de lieu dans
+les réglages du widget pour ne voir que ses plantes ; les tâches et les
+boutons peuvent aussi y être masqués.
+
+Les compteurs peuvent aussi aller sur le tableau de bord comme toute
+fonctionnalité d'appareil.
+
+## Scènes
+
+### Déclencheurs
+
+- **Plante HortusFox à arroser** : une plante a atteint l'intervalle
+  d'arrosage depuis son dernier arrosage, une fois par arrosage (arrosée de
+  nouveau, elle est annoncée de nouveau quand elle sèche). Filtres : le lieu
+  (un appareil de lieu), le nom de la plante. Informations transmises aux
+  actions : la plante, son numéro, son lieu, les jours depuis son arrosage,
+  la date de cet arrosage.
+- **Tâche HortusFox à faire** : une tâche ouverte a atteint son échéance, ou
+  a été créée déjà échue, une fois par échéance. Filtre : le titre de la
+  tâche. Informations : la tâche, son numéro, sa description, son échéance,
+  si elle est en retard.
+
+Ce qui est déjà à arroser ou à faire au premier démarrage est connu, pas
+nouveau : rien ne se déclenche pour cela. Un redémarrage n'annonce rien deux
+fois.
+
+### Actions
+
+- **Marquer une plante HortusFox arrosée** : règle le dernier arrosage d'une
+  plante sur maintenant. Indiquez le **nom** de la plante tel qu'écrit dans
+  HortusFox (majuscules et accents ignorés) ou son **numéro** (`#12`, le
+  numéro dans l'adresse de la page de la plante). Le champ accepte les
+  variables de scène. Résultats : la plante, son numéro, son lieu.
+- **Marquer un lieu HortusFox arrosé** : règle le dernier arrosage de toutes
+  les plantes d'un appareil de lieu sur maintenant. Résultats : le lieu, le
+  nombre de plantes arrosées.
+- **Marquer une tâche HortusFox faite** : coche une tâche ouverte, comme sa
+  case dans HortusFox ; une tâche récurrente garde sa récurrence. Indiquez le
+  **titre** de la tâche ou son **numéro**. Résultats : la tâche, son numéro.
+
+### Idées de scènes
+
+- Quand l'électrovanne du jardin se ferme, lancer **Marquer un lieu HortusFox
+  arrosé** sur le jardin.
+- **Plante HortusFox à arroser** : envoyer un message avec la plante et son
+  lieu.
+- À 8 h, si `Tâches du jour` est supérieur à 0, l'annoncer sur l'enceinte.
+- Un tag NFC sur l'arrosoir lance **Marquer une plante HortusFox arrosée**
+  avec `Monstera`.
 
 ## Dépannage
 
-L'intégration journalise tout ce qu'elle fait : consultez les logs de
-l'intégration depuis l'interface Gladys (ou `docker logs` sur l'hôte) avec
-`LOG_LEVEL=debug` pour le détail complet.
+- **« HortusFox ne répond pas »** : vérifiez l'adresse et le port depuis la
+  machine de Gladys (l'adresse ouvre HortusFox dans un navigateur).
+- **« Clé d'API refusée »** : la clé a été supprimée, désactivée ou mal
+  saisie. Vérifiez-la dans HortusFox (Admin, API).
+- **« Aucune API HortusFox à cette adresse »** : l'adresse répond, mais pas
+  avec l'API de HortusFox : vérifiez le port.
+- **« L'adresse redirige »** : saisissez l'adresse en `https://`, ou corrigez
+  le préfixe de chemin derrière un proxy inverse (HortusFox renvoie les
+  chemins inconnus vers sa page de connexion).
+- **Une plante manque** : les plantes d'un lieu inactif et les plantes
+  archivées (historique) sont exclues par HortusFox.
+- Logs : `LOG_LEVEL=debug` sur le conteneur montre chaque lecture.
+
+## Limites
+
+- HortusFox est lu toutes les 1 à 30 minutes (et à minuit) : un changement
+  fait dans HortusFox apparaît dans Gladys dans ce délai.
+- L'intégration lit les plantes, les lieux et les tâches, enregistre des
+  arrosages et coche des tâches : elle ne crée et ne supprime rien.
+- Le seuil d'arrosage est le même pour toutes les plantes : HortusFox n'a pas
+  de fréquence d'arrosage par plante.
+- HortusFox écrit des dates sans fuseau horaire : l'intégration les lit dans
+  le fuseau de Gladys, qui doit être celui de HortusFox (`APP_TIMEZONE`).
+- Chaque lecture fait deux requêtes ; arroser un lieu en fait une par plante.
+- Gladys ne garde aucune donnée HortusFox hors de
+  `/data/hortusfox-state.json` (les plantes et tâches déjà annoncées aux
+  scènes).
+- Sans lien avec HortusFox.

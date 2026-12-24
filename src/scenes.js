@@ -1,41 +1,29 @@
 // -----------------------------------------------------------------------------
-// Scene actions (SDK v0.14+, Gladys 5.1+).
+// Scene action handlers (manifest `scene_actions`, Gladys 5.1+).
 //
-// A scene action is an OPERATION a scene author places in a scene, with
-// parameters and a result: "identify this device", "take a snapshot", "clean
-// these rooms". Each one is declared in the manifest `scene_actions` field
-// (key, label, `fields` in the config_schema grammar, scalar `outputs`) and
-// handled here, keyed by that same `key`; index.js registers every entry with
-// `gladys.onSceneAction(key, ...)`.
+// - `water_plant`: set the last watering of a plant to now, by its name or
+//   number (a button by the plant, a voice command, a scene variable).
+// - `water_location`: the same for every plant of a location device — the
+//   irrigation valve of the garden just closed, the balcony is watered.
+// - `complete_task`: mark an open HortusFox task done, by its title or number.
 //
-// Scene TRIGGERS are the other direction ("this happened"): they are fired by
-// the device that observes the event, see src/devices/motionSensor.js.
-//
-// The rules that matter:
-//   - `fields` arrive RESOLVED: scene variables substituted, defaults applied,
-//     validated by the core; a `"source": "devices"` field is the chosen
-//     device external_id;
-//   - resolve an object of the declared `outputs` (scalars only), readable by
-//     the following actions of the scene, or `undefined` for none. Keys not
-//     declared in the manifest are dropped by the core;
-//   - throwing fails THIS action only: the scene logs it and continues. A
-//     scene action is never a condition: return an output and let the scene
-//     author gate on it;
-//   - never fire a scene event as a consequence of a received action: a scene
-//     bound to that event would loop through the integration.
+// Failures throw an ActionFailure (shown in red, in the user's language).
+// None of them fires a scene event: no loop through the integration.
 // -----------------------------------------------------------------------------
 
-import { createLogger } from '@gladysassistant/integration-sdk';
-import { signalDevice } from './devices/index.js';
-
-const logger = createLogger({ name: 'scenes' });
-
 export const SCENE_ACTIONS = {
-  // The ack is awaited under the action's `timeout_seconds` (15 s in the
-  // manifest), counted from the moment the scene reaches the action.
-  async identify_device(gladys, { fields, config }) {
-    logger.info(`Scene action identify_device <- ${fields.device}`);
-    const signalled = await signalDevice(gladys, fields.device, config);
-    return { signalled };
+  async water_plant(hub, { fields = {} }) {
+    const { plant, location } = await hub.waterPlant(fields.plant);
+    return { plant: plant.name, plant_id: plant.id, location_name: location.name };
+  },
+
+  async water_location(hub, { fields = {} }) {
+    const { location, count } = await hub.waterLocation(fields.location);
+    return { location_name: location.name, plants: count };
+  },
+
+  async complete_task(hub, { fields = {} }) {
+    const { task } = await hub.completeTask(fields.task);
+    return { task: task.title, task_id: task.id };
   },
 };

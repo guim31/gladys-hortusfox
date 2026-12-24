@@ -16,8 +16,8 @@ its only runtime dependency. It started from the official JavaScript template.
 ```bash
 npm install
 npm test                                  # node --test, the built-in runner
-node --test test/devices.test.js          # one file
-node --test --test-name-pattern "plug"    # tests whose name matches
+node --test test/hub.test.js              # one file
+node --test --test-name-pattern "water"   # tests whose name matches
 npm run lint                              # ESLint
 npm run format:check                      # Prettier, as the CI runs it
 npm run format                            # Prettier, fix in place
@@ -31,16 +31,22 @@ pushing.
 ## Architecture
 
 ```
-index.js                          SDK wiring only: handlers registered before connect()
-src/devices/index.js              registry of the device blueprints + dispatch helpers
-src/devices/<type>.js             one device type per file (buildDevice, onPoll, onSetValue...)
-src/scenes.js                     scene action handlers (manifest `scene_actions`)
-src/widgets.js                    dashboard widget handlers (manifest `widgets`)
+index.js                          SDK wiring only: src/app.js registers the handlers before connect()
+src/app.js                        every SDK handler -> the hub (also used by the tests)
+src/hub.js                        reading timer, states, scene events, commands, deduplicated logs
+src/devices.js                    workspace and location devices: features, names (4 languages), states
+src/hortusfox/client.js           HortusFox REST API client (POST form, `token` field), errors by kind
+src/hortusfox/http.js             node:http/https POST (self-signed certificates on request)
+src/hortusfox/model.js            locations, plants, tasks; local calendar days; counters; lookup
+src/scenes.js                     scene actions water_plant, water_location, complete_task
+src/widgets.js                    dashboard widget `garden_today` (manifest `widgets`)
+src/texts.js                      connection, error, report, action texts (4 languages), ActionFailure
 src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults) + normalization
-src/weather.js                    example driver (Open-Meteo)
+src/store.js                      /data/hortusfox-state.json (plants and tasks already announced)
 gladys-assistant-integration.json manifest: name, config_schema, actions, image...
-docs/en.md, docs/fr.md            user documentation, re-hosted by Gladys (mandatory)
+docs/{en,fr,de,es}.md             user documentation, re-hosted by Gladys (en and fr mandatory)
 test/                             node --test, against the SDK's fake Gladys (integration-sdk/testing)
+                                  and helpers/fakeHortusfox.js (built from test/fixtures/hortusfox)
 .github/scripts/release.mjs       release helpers (manifest bump, changelog), tested in test/
 ```
 
@@ -78,8 +84,9 @@ test/                             node --test, against the SDK's fake Gladys (in
   `type: "provider"`: 5.1.0). `test/manifest.test.js` ties the manifest to the
   code (defaults, action, scene and widget handlers): change both sides
   together.
-- **User-facing text** is bilingual (English and French): action messages,
-  manifest texts, and `docs/en.md` / `docs/fr.md`, kept in sync.
+- **User-facing text** is in English, French, German and Spanish: action
+  messages, manifest texts, and `docs/{en,fr,de,es}.md`, kept in sync
+  (`test/i18n.test.js`).
 - **Style.** Prettier formats, ESLint catches mistakes. Comments explain why,
   in English. Tests never touch the network.
 
@@ -259,3 +266,26 @@ long, et sur un « Sie »/« Ihr… » de politesse en allemand. Le store exige 
 - Docs `en`, `fr`, `de`, `es` avec les mêmes sections.
 - Chauffe, ouverture, sécurité : ne rien rendre pilotable « comme un thermostat » ou par un assistant
   vocal quand une erreur serait dangereuse (leçon d'OctoPrint).
+
+## HortusFox (vérifié sur HortusFox 6.4 en Docker, 24/12/2026)
+
+- **API** : routes `/api/...` acceptant toutes les méthodes, clé dans le champ `token` (GET ou POST). Le client
+  l'envoie en **POST formulaire** pour qu'elle n'apparaisse dans aucune URL ni journal d'accès. Clé créée par un
+  admin (Admin → API). `master` exige une clé « admin » pour créer des lieux ou des schémas d'attributs : pas la
+  6.4 (colonne `admin` absente), et l'intégration n'en a pas besoin.
+- **Réponses** : succès `{ code: 200, ... }` ; échec en **HTTP 200** `{ code: 500, msg }` ; mauvaise clé en
+  HTTP 403 `{ code: 403, invalid_token: <la clé> }` (**le corps renvoie la clé** : ne jamais le journaliser) ;
+  erreur PHP (tâche inconnue sur `/api/tasks/edit`) en HTTP 200 avec une page HTML ; chemin inconnu en 302
+  vers la page de connexion. Chaque ligne JSON double ses colonnes en clés numériques (`"0"`, `"1"`…).
+- **`/api/tasks/edit` réécrit la récurrence à chaque appel** : sans `recurring_time` et `recurring_scope`, une
+  tâche récurrente perd sa récurrence (NULL) et son unité repasse en `hours`. Renvoyer la valeur stockée
+  divisée par l'unité (`recurring_time` est stocké en heures). Un test le fige.
+- `/api/plants/update` sur un id inconnu répond 200 sans rien changer : chercher la plante avant.
+- **Dates sans fuseau** (`2026-12-14 09:30:00`, fuseau `APP_TIMEZONE` du serveur) : lues comme dates locales
+  dans le fuseau de Gladys. « En retard » à la HortusFox : `DATE(due_date) < CURRENT_DATE` (calendaire).
+- **Pas de fréquence d'arrosage par plante** dans HortusFox : seuil unique en jours dans la configuration ;
+  une plante sans `last_watered` n'est jamais « à arroser ». L'API ne relie pas les tâches aux plantes ni aux
+  lieux (`PlantTasksRefModel` non exposé) : tâches comptées sur l'espace de travail seulement.
+- Lieux inactifs (`only_active=1`) et plantes archivées (`history=1`, exclues par `include_plants`) ignorés.
+- Appareils par **lieu**, pas par plante (une collection de 40 plantes noierait la Découverte) ; les plantes
+  passent par le widget, le déclencheur et l'action par nom.
