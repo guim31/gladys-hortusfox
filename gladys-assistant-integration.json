@@ -1,177 +1,767 @@
 {
   "manifest_version": 1,
   "type": "device",
-  "name": "Demo Devices Template",
+  "name": "HortusFox",
   "description": {
-    "en": "Starter template showing sensors, a switch, a dimmable light and a smart plug.",
-    "fr": "Template de démarrage : capteurs, interrupteur, lampe variable et prise connectée."
+    "en": "HortusFox plants and tasks: plants to water, tasks due, watering from the dashboard or a scene.",
+    "fr": "Plantes et tâches HortusFox : arrosages à faire, tâches dues, arrosage depuis le tableau de bord.",
+    "de": "HortusFox-Pflanzen und -Aufgaben: zu gießen, fällige Aufgaben, Gießen per Dashboard oder Szene.",
+    "es": "Plantas y tareas de HortusFox: riegos pendientes, tareas, riego desde el panel o una escena."
   },
   "version": "1.0.0",
-  "docker_image": "ghcr.io/gladysassistant/integration-template-js:1.0.0",
+  "docker_image": "ghcr.io/guim31/gladys-hortusfox:1.0.0",
   "gladys_version": ">=5.1.0",
-  "cover_image": "https://raw.githubusercontent.com/GladysAssistant/integration-template-js/master/cover.png",
-  "categories": ["lighting", "security", "environment"],
-  "transports": ["local", "cloud"],
+  "cover_image": "https://raw.githubusercontent.com/guim31/gladys-hortusfox/main/cover.png",
+  "categories": ["services"],
+  "transports": ["local"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
+      "label": {
+        "en": "Your HortusFox",
+        "fr": "Votre HortusFox",
+        "de": "Dein HortusFox",
+        "es": "Su HortusFox"
+      },
       "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+        "en": "A self-hosted HortusFox. As an admin, create an API key: Admin, API, then copy the key.",
+        "fr": "Un HortusFox auto-hébergé. En administrateur, créez une clé d'API : Admin, API, puis copiez la clé.",
+        "de": "Ein selbst gehostetes HortusFox. Erstelle als Admin einen API-Schlüssel: Admin, API, dann kopiere den Schlüssel.",
+        "es": "Un HortusFox autoalojado. Como administrador, cree una clave de API: Admin, API, y copie la clave."
       },
       "links": [
         {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
+          "url": "https://hortusfox.github.io/api.html",
+          "label": {
+            "en": "HortusFox API documentation",
+            "fr": "Documentation de l'API HortusFox",
+            "de": "HortusFox-API-Dokumentation",
+            "es": "Documentación de la API de HortusFox"
+          }
         }
       ]
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
+      "key": "url",
+      "type": "string",
+      "label": {
+        "en": "Address",
+        "fr": "Adresse",
+        "de": "Adresse",
+        "es": "Dirección"
       },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
+      "description": {
+        "en": "Address of HortusFox, with https:// for HTTPS and :port if not the default.",
+        "fr": "Adresse de HortusFox, avec https:// pour le HTTPS et :port s'il n'est pas standard.",
+        "de": "Adresse von HortusFox, mit https:// für HTTPS und :Port, falls nicht Standard.",
+        "es": "Dirección de HortusFox, con https:// para HTTPS y :puerto si no es el estándar."
+      },
+      "placeholder": {
+        "en": "e.g. http://192.168.1.20:8080",
+        "fr": "ex. http://192.168.1.20:8080",
+        "de": "z. B. http://192.168.1.20:8080",
+        "es": "p. ej. http://192.168.1.20:8080"
+      },
       "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
+      "default": ""
     },
     {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
-      "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
+      "key": "api_key",
+      "type": "secret",
+      "label": {
+        "en": "API key",
+        "fr": "Clé d'API",
+        "de": "API-Schlüssel",
+        "es": "Clave de API"
       },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
+      "description": {
+        "en": "Created in HortusFox: Admin, API. A key of 32 characters.",
+        "fr": "Créée dans HortusFox : Admin, API. Une clé de 32 caractères.",
+        "de": "Erstellt in HortusFox: Admin, API. Ein Schlüssel mit 32 Zeichen.",
+        "es": "Creada en HortusFox: Admin, API. Una clave de 32 caracteres."
+      },
+      "required": true
     },
     {
-      "key": "unit",
+      "key": "options",
+      "type": "section",
+      "label": {
+        "en": "Options",
+        "fr": "Options",
+        "de": "Optionen",
+        "es": "Opciones"
+      }
+    },
+    {
+      "key": "watering_interval",
       "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
+      "label": {
+        "en": "Water after",
+        "fr": "Arroser après",
+        "de": "Gießen nach",
+        "es": "Regar después de"
+      },
+      "description": {
+        "en": "A plant is to water once its last watering is this many days old. Plants without a watering date are left out.",
+        "fr": "Une plante est à arroser quand son dernier arrosage date d'au moins ce nombre de jours. Les plantes sans date d'arrosage sont ignorées.",
+        "de": "Eine Pflanze ist zu gießen, wenn ihre letzte Bewässerung so viele Tage zurückliegt. Pflanzen ohne Gießdatum werden ignoriert.",
+        "es": "Una planta está por regar cuando su último riego tiene al menos estos días. Las plantas sin fecha de riego se ignoran."
+      },
       "required": false,
-      "default": "celsius",
+      "default": "7",
       "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
+        {
+          "value": "1",
+          "label": {
+            "en": "1 day",
+            "fr": "1 jour",
+            "de": "1 Tag",
+            "es": "1 día"
+          }
+        },
+        {
+          "value": "2",
+          "label": {
+            "en": "2 days",
+            "fr": "2 jours",
+            "de": "2 Tage",
+            "es": "2 días"
+          }
+        },
+        {
+          "value": "3",
+          "label": {
+            "en": "3 days",
+            "fr": "3 jours",
+            "de": "3 Tage",
+            "es": "3 días"
+          }
+        },
+        {
+          "value": "4",
+          "label": {
+            "en": "4 days",
+            "fr": "4 jours",
+            "de": "4 Tage",
+            "es": "4 días"
+          }
+        },
+        {
+          "value": "5",
+          "label": {
+            "en": "5 days",
+            "fr": "5 jours",
+            "de": "5 Tage",
+            "es": "5 días"
+          }
+        },
+        {
+          "value": "7",
+          "label": {
+            "en": "7 days",
+            "fr": "7 jours",
+            "de": "7 Tage",
+            "es": "7 días"
+          }
+        },
+        {
+          "value": "10",
+          "label": {
+            "en": "10 days",
+            "fr": "10 jours",
+            "de": "10 Tage",
+            "es": "10 días"
+          }
+        },
+        {
+          "value": "14",
+          "label": {
+            "en": "14 days",
+            "fr": "14 jours",
+            "de": "14 Tage",
+            "es": "14 días"
+          }
+        },
+        {
+          "value": "21",
+          "label": {
+            "en": "21 days",
+            "fr": "21 jours",
+            "de": "21 Tage",
+            "es": "21 días"
+          }
+        },
+        {
+          "value": "30",
+          "label": {
+            "en": "30 days",
+            "fr": "30 jours",
+            "de": "30 Tage",
+            "es": "30 días"
+          }
+        }
       ]
     },
     {
-      "key": "poll_frequency",
-      "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
+      "key": "allow_self_signed",
+      "type": "boolean",
+      "label": {
+        "en": "Accept self-signed certificates",
+        "fr": "Accepter les certificats auto-signés",
+        "de": "Selbstsignierte Zertifikate akzeptieren",
+        "es": "Aceptar certificados autofirmados"
+      },
       "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+        "en": "For an https:// address whose certificate is self-signed. Tick only for your own server.",
+        "fr": "Pour une adresse en https:// dont le certificat est auto-signé. À cocher pour votre propre serveur seulement.",
+        "de": "Für eine https://-Adresse mit selbstsigniertem Zertifikat. Nur für deinen eigenen Server aktivieren.",
+        "es": "Para una dirección https:// con certificado autofirmado. Márquelo solo para su propio servidor."
       },
       "required": false,
-      "default": 300,
-      "min": 60,
-      "max": 3600
+      "default": false
+    },
+    {
+      "key": "poll_interval",
+      "type": "select",
+      "label": {
+        "en": "Refresh interval",
+        "fr": "Intervalle de rafraîchissement",
+        "de": "Aktualisierungsintervall",
+        "es": "Intervalo de actualización"
+      },
+      "description": {
+        "en": "How often HortusFox is read. Midnight is always followed on time.",
+        "fr": "Fréquence de lecture de HortusFox. Minuit est toujours suivi à l'heure.",
+        "de": "Wie oft HortusFox gelesen wird. Mitternacht wird immer pünktlich berücksichtigt.",
+        "es": "Con qué frecuencia se lee HortusFox. La medianoche se sigue siempre a tiempo."
+      },
+      "required": false,
+      "default": "300",
+      "options": [
+        {
+          "value": "60",
+          "label": {
+            "en": "1 minute",
+            "fr": "1 minute",
+            "de": "1 Minute",
+            "es": "1 minuto"
+          }
+        },
+        {
+          "value": "300",
+          "label": {
+            "en": "5 minutes",
+            "fr": "5 minutes",
+            "de": "5 Minuten",
+            "es": "5 minutos"
+          }
+        },
+        {
+          "value": "600",
+          "label": {
+            "en": "10 minutes",
+            "fr": "10 minutes",
+            "de": "10 Minuten",
+            "es": "10 minutos"
+          }
+        },
+        {
+          "value": "1800",
+          "label": {
+            "en": "30 minutes",
+            "fr": "30 minutes",
+            "de": "30 Minuten",
+            "es": "30 minutos"
+          }
+        }
+      ]
+    },
+    {
+      "key": "language",
+      "type": "select",
+      "label": {
+        "en": "Language of the feature names",
+        "fr": "Langue des noms de fonctionnalités",
+        "de": "Sprache der Funktionsnamen",
+        "es": "Idioma de los nombres de funciones"
+      },
+      "description": {
+        "en": "Names given to the features when a device is added.",
+        "fr": "Noms donnés aux fonctionnalités à l'ajout d'un appareil.",
+        "de": "Namen der Funktionen beim Hinzufügen eines Geräts.",
+        "es": "Nombres de las funciones al añadir un dispositivo."
+      },
+      "required": false,
+      "default": "fr",
+      "options": [
+        {
+          "value": "en",
+          "label": {
+            "en": "English",
+            "fr": "Anglais",
+            "de": "Englisch",
+            "es": "Inglés"
+          }
+        },
+        {
+          "value": "fr",
+          "label": {
+            "en": "French",
+            "fr": "Français",
+            "de": "Französisch",
+            "es": "Francés"
+          }
+        },
+        {
+          "value": "de",
+          "label": {
+            "en": "German",
+            "fr": "Allemand",
+            "de": "Deutsch",
+            "es": "Alemán"
+          }
+        },
+        {
+          "value": "es",
+          "label": {
+            "en": "Spanish",
+            "fr": "Espagnol",
+            "de": "Spanisch",
+            "es": "Español"
+          }
+        }
+      ]
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
+      "key": "test_connection",
+      "label": {
+        "en": "Test the connection",
+        "fr": "Tester la connexion",
+        "de": "Verbindung testen",
+        "es": "Probar la conexión"
+      },
+      "description": {
+        "en": "Reads HortusFox now and reports what it finds.",
+        "fr": "Lit HortusFox maintenant et indique ce qu'il trouve.",
+        "de": "Liest HortusFox sofort und meldet, was es findet.",
+        "es": "Lee HortusFox ahora e indica lo que encuentra."
+      },
       "timeout_seconds": 30
-    },
-    {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
     }
   ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "key": "plant_needs_water",
+      "label": {
+        "en": "HortusFox plant to water",
+        "fr": "Plante HortusFox à arroser",
+        "de": "HortusFox-Pflanze zu gießen",
+        "es": "Planta de HortusFox por regar"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "A plant reached the watering interval since its last watering. Once per watering.",
+        "fr": "Une plante a atteint l'intervalle d'arrosage depuis son dernier arrosage. Une fois par arrosage.",
+        "de": "Eine Pflanze hat seit ihrer letzten Bewässerung das Gießintervall erreicht. Einmal pro Bewässerung.",
+        "es": "Una planta ha alcanzado el intervalo de riego desde su último riego. Una vez por riego."
       },
       "fields": [
         {
-          "key": "device",
+          "key": "location",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
+          "label": {
+            "en": "Location (empty: any)",
+            "fr": "Lieu (vide : tous)",
+            "de": "Standort (leer: beliebig)",
+            "es": "Ubicación (vacío: cualquiera)"
+          }
         },
         {
-          "key": "target",
-          "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
-          "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
-          ]
+          "key": "plant",
+          "type": "string",
+          "label": {
+            "en": "Plant name (empty: any)",
+            "fr": "Nom de la plante (vide : toutes)",
+            "de": "Name der Pflanze (leer: beliebig)",
+            "es": "Nombre de la planta (vacío: cualquiera)"
+          }
         }
       ],
       "variables": [
         {
-          "key": "target",
+          "key": "plant",
           "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "label": {
+            "en": "Plant",
+            "fr": "Plante",
+            "de": "Pflanze",
+            "es": "Planta"
+          }
+        },
+        {
+          "key": "plant_id",
+          "type": "number",
+          "label": {
+            "en": "Plant number",
+            "fr": "Numéro de la plante",
+            "de": "Nummer der Pflanze",
+            "es": "Número de la planta"
+          }
+        },
+        {
+          "key": "location_name",
+          "type": "string",
+          "label": {
+            "en": "Location",
+            "fr": "Lieu",
+            "de": "Standort",
+            "es": "Ubicación"
+          }
+        },
+        {
+          "key": "days_since_watering",
+          "type": "number",
+          "label": {
+            "en": "Days since watering",
+            "fr": "Jours depuis l'arrosage",
+            "de": "Tage seit dem Gießen",
+            "es": "Días desde el riego"
+          }
+        },
+        {
+          "key": "last_watered",
+          "type": "string",
+          "label": {
+            "en": "Last watering (date)",
+            "fr": "Dernier arrosage (date)",
+            "de": "Letzte Bewässerung (Datum)",
+            "es": "Último riego (fecha)"
+          }
+        }
+      ]
+    },
+    {
+      "key": "task_due",
+      "label": {
+        "en": "HortusFox task due",
+        "fr": "Tâche HortusFox à faire",
+        "de": "HortusFox-Aufgabe fällig",
+        "es": "Tarea de HortusFox pendiente"
+      },
+      "description": {
+        "en": "An open task reached its due date (or was created already due). Once per due date.",
+        "fr": "Une tâche ouverte a atteint sa date d'échéance (ou a été créée déjà échue). Une fois par échéance.",
+        "de": "Eine offene Aufgabe hat ihr Fälligkeitsdatum erreicht (oder wurde bereits fällig erstellt). Einmal pro Fälligkeit.",
+        "es": "Una tarea abierta ha alcanzado su fecha de vencimiento (o se creó ya vencida). Una vez por vencimiento."
+      },
+      "fields": [
+        {
+          "key": "task",
+          "type": "string",
+          "label": {
+            "en": "Task title (empty: any)",
+            "fr": "Titre de la tâche (vide : toutes)",
+            "de": "Titel der Aufgabe (leer: beliebig)",
+            "es": "Título de la tarea (vacío: cualquiera)"
+          }
+        }
+      ],
+      "variables": [
+        {
+          "key": "task",
+          "type": "string",
+          "label": {
+            "en": "Task",
+            "fr": "Tâche",
+            "de": "Aufgabe",
+            "es": "Tarea"
+          }
+        },
+        {
+          "key": "task_id",
+          "type": "number",
+          "label": {
+            "en": "Task number",
+            "fr": "Numéro de la tâche",
+            "de": "Nummer der Aufgabe",
+            "es": "Número de la tarea"
+          }
+        },
+        {
+          "key": "description",
+          "type": "string",
+          "label": {
+            "en": "Description",
+            "fr": "Description",
+            "de": "Beschreibung",
+            "es": "Descripción"
+          }
+        },
+        {
+          "key": "due_date",
+          "type": "string",
+          "label": {
+            "en": "Due date",
+            "fr": "Échéance",
+            "de": "Fälligkeit",
+            "es": "Vencimiento"
+          }
+        },
+        {
+          "key": "overdue",
+          "type": "boolean",
+          "label": {
+            "en": "Overdue",
+            "fr": "En retard",
+            "de": "Überfällig",
+            "es": "Atrasada"
+          }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+      "key": "water_plant",
+      "label": {
+        "en": "Mark a HortusFox plant watered",
+        "fr": "Marquer une plante HortusFox arrosée",
+        "de": "HortusFox-Pflanze als gegossen markieren",
+        "es": "Marcar una planta de HortusFox como regada"
       },
-      "timeout_seconds": 15,
+      "description": {
+        "en": "Sets the last watering of a plant to now.",
+        "fr": "Règle le dernier arrosage d'une plante sur maintenant.",
+        "de": "Setzt die letzte Bewässerung einer Pflanze auf jetzt.",
+        "es": "Fija el último riego de una planta en este momento."
+      },
+      "timeout_seconds": 20,
       "fields": [
         {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
+          "key": "plant",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Plant name or number (#12)",
+            "fr": "Nom ou numéro de la plante (#12)",
+            "de": "Name oder Nummer der Pflanze (#12)",
+            "es": "Nombre o número de la planta (#12)"
+          },
+          "description": {
+            "en": "The name as written in HortusFox (case and accents ignored), or its number.",
+            "fr": "Le nom tel qu'écrit dans HortusFox (majuscules et accents ignorés), ou son numéro.",
+            "de": "Der Name wie in HortusFox geschrieben (Groß- und Kleinschreibung und Akzente egal) oder ihre Nummer.",
+            "es": "El nombre tal como está escrito en HortusFox (sin distinguir mayúsculas ni acentos), o su número."
+          }
         }
       ],
       "outputs": [
         {
-          "key": "signalled",
-          "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "key": "plant",
+          "type": "string",
+          "label": {
+            "en": "Plant",
+            "fr": "Plante",
+            "de": "Pflanze",
+            "es": "Planta"
+          }
+        },
+        {
+          "key": "plant_id",
+          "type": "number",
+          "label": {
+            "en": "Plant number",
+            "fr": "Numéro de la plante",
+            "de": "Nummer der Pflanze",
+            "es": "Número de la planta"
+          }
+        },
+        {
+          "key": "location_name",
+          "type": "string",
+          "label": {
+            "en": "Location",
+            "fr": "Lieu",
+            "de": "Standort",
+            "es": "Ubicación"
+          }
+        }
+      ]
+    },
+    {
+      "key": "water_location",
+      "label": {
+        "en": "Mark a HortusFox location watered",
+        "fr": "Marquer un lieu HortusFox arrosé",
+        "de": "HortusFox-Standort als gegossen markieren",
+        "es": "Marcar una ubicación de HortusFox como regada"
+      },
+      "description": {
+        "en": "Sets the last watering of every plant of a location to now.",
+        "fr": "Règle le dernier arrosage de toutes les plantes d'un lieu sur maintenant.",
+        "de": "Setzt die letzte Bewässerung aller Pflanzen eines Standorts auf jetzt.",
+        "es": "Fija el último riego de todas las plantas de una ubicación en este momento."
+      },
+      "timeout_seconds": 60,
+      "fields": [
+        {
+          "key": "location",
+          "type": "select",
+          "source": "devices",
+          "required": true,
+          "label": {
+            "en": "Location",
+            "fr": "Lieu",
+            "de": "Standort",
+            "es": "Ubicación"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "key": "location_name",
+          "type": "string",
+          "label": {
+            "en": "Location",
+            "fr": "Lieu",
+            "de": "Standort",
+            "es": "Ubicación"
+          }
+        },
+        {
+          "key": "plants",
+          "type": "number",
+          "label": {
+            "en": "Plants watered",
+            "fr": "Plantes arrosées",
+            "de": "Gegossene Pflanzen",
+            "es": "Plantas regadas"
+          }
+        }
+      ]
+    },
+    {
+      "key": "complete_task",
+      "label": {
+        "en": "Mark a HortusFox task done",
+        "fr": "Marquer une tâche HortusFox faite",
+        "de": "HortusFox-Aufgabe als erledigt markieren",
+        "es": "Marcar una tarea de HortusFox como hecha"
+      },
+      "description": {
+        "en": "Marks an open task done, as its box in HortusFox does.",
+        "fr": "Marque une tâche ouverte comme faite, comme sa case dans HortusFox.",
+        "de": "Markiert eine offene Aufgabe als erledigt, wie ihr Kästchen in HortusFox.",
+        "es": "Marca una tarea abierta como hecha, como su casilla en HortusFox."
+      },
+      "timeout_seconds": 20,
+      "fields": [
+        {
+          "key": "task",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Task title or number (#12)",
+            "fr": "Titre ou numéro de la tâche (#12)",
+            "de": "Titel oder Nummer der Aufgabe (#12)",
+            "es": "Título o número de la tarea (#12)"
+          },
+          "description": {
+            "en": "The title as written in HortusFox (case and accents ignored), or its number.",
+            "fr": "Le titre tel qu'écrit dans HortusFox (majuscules et accents ignorés), ou son numéro.",
+            "de": "Der Titel wie in HortusFox geschrieben (Groß- und Kleinschreibung und Akzente egal) oder ihre Nummer.",
+            "es": "El título tal como está escrito en HortusFox (sin distinguir mayúsculas ni acentos), o su número."
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "key": "task",
+          "type": "string",
+          "label": {
+            "en": "Task",
+            "fr": "Tâche",
+            "de": "Aufgabe",
+            "es": "Tarea"
+          }
+        },
+        {
+          "key": "task_id",
+          "type": "number",
+          "label": {
+            "en": "Task number",
+            "fr": "Numéro de la tâche",
+            "de": "Nummer der Aufgabe",
+            "es": "Número de la tarea"
+          }
         }
       ]
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+      "key": "garden_today",
+      "label": {
+        "en": "Plants and tasks",
+        "fr": "Plantes et tâches",
+        "de": "Pflanzen und Aufgaben",
+        "es": "Plantas y tareas"
       },
-      "icon": "activity",
-      "action_timeout_seconds": 15
+      "description": {
+        "en": "Plants to water and tasks due, with buttons to water a plant or mark a task done.",
+        "fr": "Les plantes à arroser et les tâches dues, avec des boutons pour arroser ou faire une tâche.",
+        "de": "Zu gießende Pflanzen und fällige Aufgaben, mit Tasten zum Gießen oder Erledigen.",
+        "es": "Plantas por regar y tareas pendientes, con botones para regar o marcar una tarea hecha."
+      },
+      "icon": "droplet",
+      "action_timeout_seconds": 20,
+      "settings": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "required": false,
+          "label": {
+            "en": "Location (empty: whole workspace)",
+            "fr": "Lieu (vide : tout l'espace)",
+            "de": "Standort (leer: ganzer Arbeitsbereich)",
+            "es": "Ubicación (vacío: todo el espacio)"
+          },
+          "description": {
+            "en": "A location device shows only the plants of that location, without the tasks.",
+            "fr": "Un appareil de lieu ne montre que les plantes de ce lieu, sans les tâches.",
+            "de": "Ein Standortgerät zeigt nur die Pflanzen dieses Standorts, ohne Aufgaben.",
+            "es": "Un dispositivo de ubicación muestra solo las plantas de esa ubicación, sin las tareas."
+          }
+        },
+        {
+          "key": "show_tasks",
+          "type": "boolean",
+          "required": false,
+          "default": true,
+          "label": {
+            "en": "Show the tasks",
+            "fr": "Afficher les tâches",
+            "de": "Aufgaben anzeigen",
+            "es": "Mostrar las tareas"
+          }
+        },
+        {
+          "key": "show_buttons",
+          "type": "boolean",
+          "required": false,
+          "default": true,
+          "label": {
+            "en": "Show the buttons",
+            "fr": "Afficher les boutons",
+            "de": "Tasten anzeigen",
+            "es": "Mostrar los botones"
+          }
+        }
+      ]
     }
   ]
 }
